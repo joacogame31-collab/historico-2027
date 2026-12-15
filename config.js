@@ -1,8 +1,7 @@
 // Configuración pública de Firebase (no es secreta: la seguridad está en firestore.rules).
-// Se llena con los datos de "Configuración del proyecto > Tus apps > App web" de Firebase.
 window.FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
+  apiKey: "AIzaSyCaE_Dkdkzqe8t9OBh_DsVqMlOHT2FNdQ4",
+  authDomain: "historico-2027.firebaseapp.com",
+  projectId: "historico-2027",
+  appId: "1:145842720810:web:055834ffe68e6aaaec3353"
 };

@@ -3,6 +3,7 @@
 Uso:
   fs.py CONFIG_JS CODIGO dump SALIDA.json        # baja todas las colecciones
   fs.py CONFIG_JS CODIGO seed DATOS.json         # escribe {coleccion: {id: doc}}
+  fs.py CONFIG_JS CODIGO delete coleccion/id      # borra un documento
   fs.py CONFIG_JS - seed-open DATOS.json         # igual, sin sesión (solo con la base en modo de prueba)
 El CODIGO debe ser un código de admin. No guardes códigos en el repositorio.
 """
@@ -72,6 +73,8 @@ def main():
             for i, d in docs.items():
                 req('PATCH', f'{base}/{c}/{i}', {'fields': {k: enc(v) for k, v in d.items()}}, token); n += 1
         print('ok', n, 'documentos')
+    elif cmd == 'delete':  # path = coleccion/id
+        req('DELETE', f'{base}/{path}', token=token); print('borrado', path)
     if token:
         req('DELETE', f'{base}/sesiones/{uid}', token=token)
 

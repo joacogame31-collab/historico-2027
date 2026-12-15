@@ -1,0 +1,65 @@
+rules_version = '2';
+// Reglas de seguridad de la app Histórico 2027.
+// Cada persona entra con un código. El código vive en /codigos/{codigo} = {rol: 'admin'|'rp', rpId}.
+// Al entrar, la app guarda /sesiones/{uid} = {codigo}. Si el código se borra, la persona pierde el acceso.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function base() { return /databases/$(database)/documents; }
+    function tieneSesion() {
+      return request.auth != null && exists(/databases/$(database)/documents/sesiones/$(request.auth.uid));
+    }
+    function cod() {
+      return get(/databases/$(database)/documents/codigos/$(get(/databases/$(database)/documents/sesiones/$(request.auth.uid)).data.codigo)).data;
+    }
+    function valido() {
+      return tieneSesion() && exists(/databases/$(database)/documents/codigos/$(get(/databases/$(database)/documents/sesiones/$(request.auth.uid)).data.codigo));
+    }
+    function esAdmin() { return valido() && cod().rol == 'admin'; }
+    function esRP() { return valido() && cod().rol == 'rp'; }
+    function miRP() { return cod().rpId; }
+
+    // Sesión propia: solo guarda el código escrito.
+    match /sesiones/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['codigo', 'fecha'])
+        && request.resource.data.codigo is string && request.resource.data.codigo.size() <= 20;
+    }
+
+    // Códigos: nadie los puede listar salvo el admin; cada quien puede leer solo el suyo.
+    match /codigos/{c} {
+      allow get: if request.auth != null && tieneSesion()
+        && get(/databases/$(database)/documents/sesiones/$(request.auth.uid)).data.codigo == c;
+      allow list, write: if esAdmin();
+    }
+
+    // Datos que ven todos los que entraron; solo el admin los cambia.
+    match /eventos/{id} { allow read: if valido(); allow write: if esAdmin(); }
+    match /mesas/{id} { allow read: if valido(); allow write: if esAdmin(); }
+    match /rps/{id} { allow read: if valido(); allow write: if esAdmin(); }
+    match /config/{id} { allow read: if valido(); allow write: if esAdmin(); }
+    match /preventa/{id} { allow read: if valido(); allow write: if esAdmin(); }
+
+    // Reservaciones: los RPs crean y editan solo las suyas, sin tocar lo pagado.
+    match /reservas/{id} {
+      allow read: if valido();
+      allow create: if esAdmin() || (esRP()
+        && request.resource.data.rpId == miRP()
+        && request.resource.data.pagado == 0
+        && request.resource.data.estado == 'activa');
+      allow update: if esAdmin() || (esRP()
+        && resource.data.rpId == miRP()
+        && request.resource.data.rpId == miRP()
+        && request.resource.data.pagado == resource.data.pagado
+        && request.resource.data.precio == resource.data.precio
+        && (request.resource.data.estado == 'activa' || resource.data.pagado == 0));
+      allow delete: if esAdmin();
+    }
+
+    // Dinero: solo el admin.
+    match /pagos/{id} { allow read, write: if esAdmin(); }
+    match /gastos/{id} { allow read, write: if esAdmin(); }
+    match /cortes/{id} { allow read, write: if esAdmin(); }
+    match /pagosrp/{id} { allow read, write: if esAdmin(); }
+  }
+}
